@@ -30,7 +30,7 @@ self.addEventListener('fetch',event=>{
   if(request.mode==='navigate'){
    try{return await fetch(request)}catch{return await cache.match(new URL('./',self.registration.scope))}
   }
-  const cached=await cache.match(request)
+  const cached=await cache.match(request,{ignoreVary:true})
   if(cached)return cached
   const response=await fetch(request)
   if(response.ok)await cache.put(request,response.clone())
