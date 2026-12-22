@@ -1,4 +1,4 @@
-import { compatible, conditions, dimensionRange, exteriorAccessories, getPlatform, interiorAccessories, maxSeats, mechanicalLimits, variantOptions, type Recipe } from './recipe'
+import { builds, condition, finishKeys, inherit, stripes, compatible, conditions, dimensionRange, exteriorAccessories, getPlatform, interiorAccessories, maxSeats, mechanicalLimits, variantOptions, type Recipe } from './recipe'
 import { defaultColliders, validate } from './export'
 import { categories, assetLabel, btn, chips, color, esc, fieldset, ico, input, range, select, three, toggle, type Icon } from './ui'
 import type { Viewport } from './viewport'
@@ -28,10 +28,24 @@ export function inspector(r:Recipe,category:string,view:Viewport|undefined,marke
  if(category==='windows')body=p.shape==='bike'?fieldset('Open vehicle','<p>The motorcycle does not use window glazing.</p>'):fieldset('Glass',variantsChips(r,'glass')+color('Glass tint','appearance.glassColor',String(r.appearance.glassColor))+range('Opacity','appearance.glassOpacity',Number(r.appearance.glassOpacity),.12,.75,.01))+fieldset('Preview',buttonStack(quick(view,'windows','Lower side windows','PanelTop')+quick(view,'wipers','Windscreen wipers','Move')))
  if(category==='lights')body=fieldset('Housing design',variantsChips(r,'lights'))+fieldset('Light preview',buttonStack([['headlights','Headlights'],['high-beams','High beams'],['drl','Daytime running lights'],['fog','Fog lights'],['brake','Brake lights'],['front-indicators','Front indicators'],['rear-indicators','Rear indicators'],['hazards','Hazards'],['reverse','Reverse lights'],['cabin','Cabin illumination'],['dashboard','Dashboard illumination']].map(([id,label])=>quick(view,id,label,'Lightbulb')).join('')))
  if(category==='wheels')body=fieldset('Wheel designs','<div class="variant-grid">'+variantOptions.wheel.map(v=>btn('choose|components.wheel|'+v,v,'CircleDot',r.components.wheel===v?'is-active':'')).join('')+'</div>'+color('Rim colour','appearance.rimColor',String(r.appearance.rimColor)))+fieldset('Tyres & fitment',variants(r,'tyre','Tyre design')+['wheelSize','wheelWidth','tyreThickness','wheelOffset'].map(k=>dim(r,k)).join(''))+fieldset('Motion',buttonStack(quick(view,'steering','Turn steering','Move')+quick(view,'wheels','Spin wheels','CircleDot')))
+ if(category==='platform')body+=fieldset('Kalagun builds','<div class="variant-grid">'+builds.map(([name],i)=>btn('build|'+i,name,'CarFront',name===r.name?'is-active':'')).join('')+'</div>','Load an editable build. Undo restores your previous setup.')
+ if(category==='wheels'){
+  body+=fieldset('Sidewalls & grime',select('Sidewall stripe','appearance.sidewall',stripes,String(r.appearance.sidewall??stripes[0]))+
+    range('Wheel dirt','appearance.wheelDirt',Number(r.appearance.wheelDirt??0),0,100,1,'%'))
+  for(const axle of ['front','rear']){
+   const key=(part:string)=>'appearance.'+axle+part
+   body+=fieldset(axle==='front'?'Front axle':'Rear axle',
+    select('Rim override',key('Rim'),[inherit,...variantOptions.wheel],String(r.appearance[axle+'Rim']??inherit))+
+    select('Tyre override',key('Tyre'),[inherit,...variantOptions.tyre],String(r.appearance[axle+'Tyre']??inherit))+
+    range('Tread worn',key('Tread'),Number(r.appearance[axle+'Tread']??0),0,100,1,'%'),'Match set follows the wheel and tyre designs above.')
+  }
+ }
  if(category==='decals')body=fieldset('Markings',btn('add-decal','Add marking','Plus','outline'))+r.decals.map((d,i)=>fieldset('Marking '+(i+1),input('Text','decals.'+i+'.text',d.text,'text','maxlength="60"')+select('Surface','decals.'+i+'.surface',['left','right','front','rear',...(a?.small?[]:['bonnet'])],d.surface)+color('Ink colour','decals.'+i+'.colour',d.colour)+range('Horizontal position','decals.'+i+'.x',d.x,-1,1,.01)+range('Vertical position','decals.'+i+'.y',d.y,-1,1,.01)+range('Size','decals.'+i+'.scale',d.scale,.12,1.7,.01,' m')+range('Rotation','decals.'+i+'.rotation',d.rotation,-180,180,1,'°')+btn('remove-decal|'+i,'Remove marking','Trash2','outline danger'))).join('')
  if(category==='condition'){
   const n=Number(r.appearance.condition)
-  body=fieldset('Condition preset',buttonStack(conditions.map((v,i)=>btn('choose|appearance.condition|'+i,v,i===n?'Check':'Paintbrush',i===n?'is-active':'')).join('')),'Visual wear is independent of mechanical durability.')
+  const channels=condition(r)
+  const labels={fade:'Paint fade',dust:'Road dust',rust:'Rust spots',scratches:'Scratches'}
+  body=fieldset('Surface wear',finishKeys.filter(k=>!['bike','trike'].includes(p.shape)||k==='fade'||k==='dust').map(k=>range(labels[k],'appearance.'+k,channels[k],0,100,1,'%')).join(''),'Choosing a preset resets these sliders. Wheel wear is separate.')+fieldset('Condition preset',buttonStack(conditions.map((v,i)=>btn('choose|appearance.condition|'+i,v,i===n?'Check':'Paintbrush',i===n?'is-active':'')).join('')),'Visual wear is independent of mechanical durability.')
  }
  if(category==='interior')body=fieldset('Cabin cameras',buttonStack(listViews.map(v=>btn('view|'+v,v,'Focus',view?.view===v?'is-active':'')).join('')))+fieldset('Cutaway',buttonStack(['roof','doors','body','windows','seats','dash'].map(k=>btn('hide|'+k,k==='dash'?'Dashboard':k,'Eye',view?.hidden.has(k)?'is-active':'')).join('')))+fieldset('Character reference',buttonStack(btn('reference','Load humanoid GLB','Upload','outline')+(view?.reference?btn('remove-reference','Remove reference','X','outline'):'')),'Reference geometry stays in the editor.')
  if(category==='seats')body=fieldset('Arrangement',range('Seats','seatCount',r.seatCount,1,maxSeats(p),1)+variants(r,'seat','Seat design')+select('Headrest','appearance.headrest',['Standard','Wide','None'],String(r.appearance.headrest)))+fieldset('Upholstery',color('Seat colour','appearance.seatColor',String(r.appearance.seatColor))+color('Stitching','appearance.stitchColor',String(r.appearance.stitchColor))+range('Wear','appearance.seatWear',Number(r.appearance.seatWear),0,1,.01))+fieldset('Position',range('Slide','appearance.seatSlide',Number(r.appearance.seatSlide),-.085,.085,.005,' m')+range('Rotation','appearance.seatAngle',Number(r.appearance.seatAngle),-13,13,1,'°'))

@@ -2,7 +2,7 @@ import '@fontsource-variable/inter'
 import '@fontsource-variable/space-grotesk'
 import './style.css'
 import * as T from 'three'
-import { collections, createRecipe, getPlatform, platforms, randomize, sampleRecipes, setDimension, uid, type Imported, type Recipe } from './recipe'
+import { fromBuild, clearOverrides, finishKeys, wheelKeys, collections, createRecipe, getPlatform, platforms, randomize, sampleRecipes, setDimension, uid, type Imported, type Recipe } from './recipe'
 import { dispose, loadGlb } from './vehicle'
 import { buildGlb, decodeRecipe, defaultColliders, download, recipeDocument, validate, vehicleSchema } from './export'
 import { getAssets, getVehicles, removeVehicle, storeAsset, storeVehicle, type SavedAsset, type SavedVehicle } from './storage'
@@ -189,6 +189,7 @@ function assignPath(path:string,value:string|number|boolean){
  if(path==='quality-name'){change(next=>{next.quality=qualityMap[String(value)]});return}
  change(next=>{
   const [root,id,property,index]=keys
+  if(path==='appearance.condition')clearOverrides(next,finishKeys)
   if(root==='dimensions'){setDimension(next,id,Number(value));return}
   if(root==='marker'){
    let m=next.markers.find(x=>x.id===id)
@@ -262,6 +263,7 @@ async function run(action:string,button?:HTMLButtonElement){
   case 'preview':view?.action(arg);panel();break
   case 'rest':view?.rest();panel();break
   case 'fullscreen':if(document.fullscreenElement)await document.exitFullscreen();else await $('viewport').parentElement?.requestFullscreen();break
+  case 'build':{const next=fromBuild(Number(arg));next.vehicleId=r.vehicleId;commit(next,true);break}
   case 'choose':assignPath(arg,arg==='appearance.condition'?Number(arg2):arg2);break
   case 'accessory':change(next=>{next.accessories=next.accessories.includes(arg)?next.accessories.filter(x=>x!==arg):[...next.accessories,arg]});break
   case 'add-decal':change(next=>{next.decals.push({id:uid(),text:'KALA TRANSIT',surface:'left',colour:'#eee6d4',x:0,y:0,scale:.62,rotation:0})});break
@@ -287,6 +289,8 @@ async function run(action:string,button?:HTMLButtonElement){
    change(next=>{
     for(const key of componentKeys[category]??[])next.components[key]=defaults.components[key]
     for(const key of appearanceKeys[category]??[])next.appearance[key]=defaults.appearance[key]
+    if(category==='condition')clearOverrides(next,finishKeys)
+    if(category==='wheels')clearOverrides(next,wheelKeys)
     if(category==='chassis')next.dimensions=defaults.dimensions
     if(category==='wheels')for(const k of ['wheelSize','wheelWidth','tyreThickness','wheelOffset'])next.dimensions[k]=defaults.dimensions[k]
     if(category==='platform')next.quality=defaults.quality

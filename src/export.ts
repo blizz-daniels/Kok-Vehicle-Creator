@@ -2,7 +2,7 @@ import * as T from 'three'
 import Ajv from 'ajv'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { assemble, addImported, layout, loadGlb, dispose, stats, type Assembly } from './vehicle'
-import { compatible, getPlatform, platforms, mechanicalLimits, type Recipe, type Collider } from './recipe'
+import { finishKeys, inherit, stripes, variantOptions, compatible, getPlatform, platforms, mechanicalLimits, type Recipe, type Collider } from './recipe'
 import { getAsset } from './storage'
 
 const vector={type:'array',items:{type:'number'},minItems:3,maxItems:3}
@@ -46,6 +46,15 @@ export function recipeDocument(r:Recipe){
 }
 export function validate(r:Recipe,a?:Assembly){
  const errors:string[]=[],warnings:string[]=[]
+ for(const key of [...finishKeys,'frontTread','rearTread','wheelDirt']){
+  const value=r.appearance[key]
+  if(value!==undefined&&(!Number.isFinite(value)||Number(value)<0||Number(value)>100))errors.push(key+' must be between 0 and 100.')
+ }
+ for(const axle of ['front','rear'])for(const part of ['Tyre','Rim']){
+  const choice=r.appearance[axle+part]
+  if(choice!==undefined&&![inherit,...variantOptions[part==='Tyre'?'tyre':'wheel']].includes(String(choice)))errors.push('Unknown '+axle+' '+part)
+ }
+ if(r.appearance.sidewall!==undefined&&!stripes.includes(String(r.appearance.sidewall)))errors.push('Unknown sidewall.')
  const doc=recipeDocument(r),l=layout(r)
  if(!schemaCheck(doc))errors.push(...(schemaCheck.errors??[]).map(x=>(x.instancePath||'Recipe')+' '+x.message))
  if(doc.wheels.length!==l.p.axles[0]+l.p.axles[1])errors.push('Wheel count differs from the platform.')

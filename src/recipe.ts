@@ -91,6 +91,7 @@ export function randomize(r:Recipe,seed:string,profile:string,locks:Set<string>)
   Object.assign(next,{platform:selected,dimensions:defaults.dimensions,seatCount:defaults.seatCount,markers:[],collisionProxies:[],imports:[]})
  }
  if(!locks.has('exterior')){
+  clearOverrides(next,[...finishKeys,...wheelKeys])
   for(const key of ['body','front','rear','bonnet','fenders','grille','frontBumper','wheel','tyre','lights','finish'])next.components[key]=sample(variantOptions[key].filter(v=>compatible(next,key,v)))
   next.appearance.primaryColor=sample(['#d98a3b','#8d514c','#617876','#45646d','#767366','#c7bb9f','#60774c'])
   next.appearance.condition=profile==='old family'?5:sample([0,1,2,3,4])
@@ -113,3 +114,52 @@ export const sampleRecipes=[
  ['District commuter','sedan',5],['Kalagun route 07','minibus',4],['Market keke','tricycle',3],['Okada courier','motorcycle',3],
  ['Kala executive','suv',0],['Workshop runner','pickup',4],['Ketu delivery','van',2],['Night circuit','coupe',1]
 ] as const
+
+// Additive fields keep v1 recipes editable. Old files inherit their condition preset.
+export const finishKeys = ['fade','dust','rust','scratches'] as const
+export const wheelKeys = ['frontTread','rearTread','frontTyre','rearTyre','frontRim','rearRim','sidewall','wheelDirt'] as const
+export const stripes = ['Black','Ivory band','Red line','Gold line']
+export const inherit = 'Match set'
+export function condition(r:Recipe) {
+ const level = Number(r.appearance.condition)
+ const read = (key:string, fallback:number) => Math.max(0,Math.min(100,Number(r.appearance[key] ?? fallback)))
+ return {fade:read('fade',Math.max(0,level-1)*19),dust:read('dust',Math.max(0,level-1)*17),
+  rust:read('rust',Math.max(0,level-3)*27),scratches:read('scratches',Math.max(0,level-2)*21)}
+}
+export function tyreSpec(r:Recipe,front:boolean){
+ const axle=front?'front':'rear'
+ const choose = (key:string,base:string) => {
+  const v=r.appearance[axle+key]
+  return !v||v===inherit?r.components[base]:String(v)
+ }
+ return {pattern:choose('Tyre','tyre'),design:choose('Rim','wheel'),wearPercent:Number(r.appearance[axle+'Tread']??0),
+  sidewall:String(r.appearance.sidewall??stripes[0])}
+}
+export function clearOverrides(r:Recipe,keys:readonly string[]){
+ for(const key of keys) delete r.appearance[key]
+}
+export const builds = [
+ ['Road 8 taxi','sedan','#e9ac2c','Steel','Commercial',4,'KALA TAXI'],
+ ['Island executive','luxury-sedan','#1c2938','Luxury','Touring',0,''],
+ ['Market delivery','van','#e6dfc8','Commercial','Road',3,'MARKET EXPRESS'],
+ ['Laterite patrol','pickup','#646f48','Trail','Mud terrain',4,''],
+ ['Night sprint','coupe','#aa2633','Split spoke','Sport',1,''],
+ ['Staff shuttle','minibus','#2a978c','Steel','Commercial',2,'STAFF ONLY']
+] as const
+export function fromBuild(index:number){
+ const [name,id,colour,rim,tyre,level,mark]=builds[index]
+ const r=createRecipe(id)
+ r.name=name
+ Object.assign(r.components,{wheel:rim,tyre})
+ Object.assign(r.appearance,{condition:level,primaryColor:colour,frontTread:level*9,rearTread:level*13,seatWear:level*.14,wheelDirt:level*12})
+ if(mark)for(const surface of ['left','right'])r.decals.push({id:uid(),text:mark,surface,colour:'#182728',x:0,y:0,scale:.58,rotation:0})
+ switch(id){
+ case 'sedan':r.components.sides='Two-tone';r.accessories.push('Mirror ornament');break
+ case 'pickup':Object.assign(r.components,{fenders:'Rivet flare',frontBumper:'Trail guard'});r.accessories.push('Mudguards','Light bar');r.appearance.dust=93;break
+ case 'coupe':r.accessories.push('Spoiler');r.appearance.sidewall='Red line';r.components.body='Street';r.components.seat='Bucket';break
+ case 'luxury-sedan':r.components.seat='Luxury';r.components.roof='Panoramic';r.appearance.seatColor='#a56c43';r.appearance.sidewall='Ivory band';break
+ case 'minibus':r.accessories.push('Passenger handles','Luggage rack');break
+ case 'van':r.accessories.push('Roof rack');break
+ }
+ return r
+}

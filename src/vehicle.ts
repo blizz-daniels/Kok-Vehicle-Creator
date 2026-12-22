@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { getPlatform, maxSeats, type Recipe, type Vec } from './recipe'
+import { condition, tyreSpec, finishKeys, wheelKeys, getPlatform, maxSeats, type Recipe, type Vec } from './recipe'
 
 const pi=Math.PI
 const rad=(n:number)=>n*pi/180
@@ -23,7 +23,7 @@ export function layout(r:Recipe){
     const axleId=front?'front':'rear', sideId=side===0?'':side<0?'_left':'_right'
     const id='wheel_'+axleId+sideId
     const drive=r.mechanical.drivetrain
-    return {...part(id,[side*(Math.min(track,w-d.wheelWidth*.61)/2+d.wheelOffset),radius,z]),radius,width:d.wheelWidth,steerable:front,driven:drive==='AWD'||drive==='4WD'||(drive==='FWD'?front:!front),brakeEnabled:true,rotationAxis:[1,0,0] as Vec}
+    return {...tyreSpec(r,front),...part(id,[side*(Math.min(track,w-d.wheelWidth*.61)/2+d.wheelOffset),radius,z]),radius,width:d.wheelWidth,steerable:front,driven:drive==='AWD'||drive==='4WD'||(drive==='FWD'?front:!front),brakeEnabled:true,rotationAxis:[1,0,0] as Vec}
   })
  })
  const doors:Opening[]=[]
@@ -156,12 +156,14 @@ function glassMaterial(r:Recipe){
 }
 type Mats=ReturnType<typeof palette>
 function palette(r:Recipe){
- const a=r.appearance,c=r.components,wear=Number(a.condition)
- const paint=new T.Color(String(a.primaryColor)).lerp(new T.Color('#9c806c'),Math.max(0,wear-1)*.068)
+ const a=r.appearance,c=r.components,{fade,dust}=condition(r),wear=fade*.06
+ const grime=Number(a.wheelDirt??0)/100
+ const muddy=(color:string)=>new T.Color(color).lerp(new T.Color('#8a6848'),grime*.66).getHex()
+ const paint=new T.Color(String(a.primaryColor)).lerp(new T.Color('#bab3a9'),fade*.0052).lerp(new T.Color('#99734b'),dust*.0032)
  const rough=c.finish==='Matte'?.84:c.finish==='Gloss'?.19:c.finish==='Satin'?.53:Number(a.roughness)
  return {paint:material(paint.getHex(),Math.min(.95,rough+wear*.043),Number(a.metallic)*(1-wear*.085)),alternate:material(new T.Color(paint).lerp(new T.Color('#5b514b'),.31).getHex(),rough,.15),
-  trim:material(String(a.secondaryColor),.73),dark:material('#131619',.83),metal:material('#92999f',.34,.69),accent:material(String(a.accentColor),.42,.34),rubber:material('#1b1c1d',.93,0),tread:material('#27292a',.86,0),
-  hub:material(String(a.rimColor),.35,.57),glass:glassMaterial(r),seat:material(new T.Color(String(a.seatColor)).lerp(new T.Color('#9b7b65'),Number(a.seatWear)*.4).getHex(),r.components.seat==='Leather'?.52:.86),stitch:material(String(a.stitchColor),.78),dash:material(String(a.dashColor),.68),carpet:material('#252321',.98),engine:material('#55585b',.63,.46)}
+  trim:material(String(a.secondaryColor),.73),dark:material('#131619',.83),metal:material('#92999f',.34,.69),accent:material(String(a.accentColor),.42,.34),rubber:material(muddy('#1b1c1d'),.93,0),tread:material(muddy('#27292a'),.86,0),
+  hub:material(muddy(String(a.rimColor)),.35,.57),glass:glassMaterial(r),seat:material(new T.Color(String(a.seatColor)).lerp(new T.Color('#9b7b65'),Number(a.seatWear)*.4).getHex(),r.components.seat==='Leather'?.52:.86),stitch:material(String(a.stitchColor),.78),dash:material(String(a.dashColor),.68),carpet:material('#252321',.98),engine:material('#55585b',.63,.46)}
 }
 function lowerBody(parent:T.Object3D,l:Layout,m:Mats,r:Recipe){
  const {w,nose,tail,low,belt,radius}=l
@@ -336,8 +338,10 @@ function wheel(parent:T.Object3D,data:Layout['wheels'][number],m:Mats,r:Recipe){
  const steering=group(parent,data.nodeName+'_steer',data.position)
  const pivot=group(steering,data.nodeName)
  const {radius,width}=data
- const density=r.quality==='ambient'?14:r.quality==='hero'?36:24
- const tyre=r.components.tyre, option=r.components.wheel
+ const density=r.quality==='ambient'?14:r.quality==='hero'?36:20
+ const {pattern:tyre,design:option,wearPercent,sidewall}=data
+ const remaining=1-wearPercent/100
+ pivot.userData={tyre,design:option,wearPercent,sidewall}
  const thick=Number(r.dimensions.tyreThickness)+(tyre==='Mud terrain'?.05:tyre==='Sport'?-.06:0)
  const rim=radius*(1-thick), side=Math.sign(data.position[0])||1
  const coords=[[-width*.49,rim],[-width*.51,radius*.85],[-width*.43,radius*.961],[-width*.24,radius],[width*.27,radius],[width*.45,radius*.96],[width*.52,radius*.84],[width*.50,rim]]
@@ -346,7 +350,12 @@ function wheel(parent:T.Object3D,data:Layout['wheels'][number],m:Mats,r:Recipe){
  cylinder(pivot,rim,width*.92,[0,0,0],m.dark,'x',density,'rim_barrel')
  for(const x of data.position[0]===0?[-1,1]:[side]){
   const fx=x*width*.506
-  const lip=new T.TorusGeometry(rim*.94,radius*.028,6,density);lip.rotateY(pi/2)
+  if(sidewall!=='Black'){
+   const band=new T.TorusGeometry((rim+radius)*.5,Math.min((radius-rim)*.18,radius*(sidewall==='Ivory band'?.041:.018)),6,density)
+   band.rotateY(pi/2)
+   mesh(pivot,band,material(sidewall==='Ivory band'?'#f3e8ce':sidewall==='Red line'?'#ca3a2e':'#e2b14e',.8),[x*width*.514,0,0],'sidewall_band')
+  }
+  const lip=new T.TorusGeometry(rim*.94,radius*.028,r.quality==="hero"?6:4,density);lip.rotateY(pi/2)
   mesh(pivot,lip,m.hub,[fx,0,0],'rim_lip')
   if(option==='Steel'||option==='Disc'||option==='Commercial')cylinder(pivot,rim*.79,.028,[fx,0,0],m.hub,'x',density,'steel_disc')
   const n=({'Factory alloy':6,Steel:8,'Five-spoke':5,Mesh:14,Turbine:10,Luxury:9,Rally:4,Trail:5,Commercial:6,Disc:0,'Split spoke':12,Wire:16} as Record<string,number>)[option]??6
@@ -358,12 +367,17 @@ function wheel(parent:T.Object3D,data:Layout['wheels'][number],m:Mats,r:Recipe){
   if(!(Number(r.appearance.condition)>=5&&data.nodeName.endsWith('rear_right')))cylinder(pivot,rim*.295,.037,[fx+x*.015,0,0],m.metal,'x',density,'hubcap')
   for(let i=0;i<5;i++){const a=i*2*pi/5;cylinder(pivot,rim*.034,.018,[fx+x*.035,Math.cos(a)*rim*.17,Math.sin(a)*rim*.17],m.dark,'x',6)}
  }
- if(r.quality!=='ambient'&&tyre!=='Slick'){
-  const count=['All terrain','Mud terrain','Winter'].includes(tyre)?22:16
+ if(r.quality!=='ambient'&&tyre!=='Slick'&&remaining>.001){
+  const count=['All terrain','Mud terrain','Winter'].includes(tyre)?(r.quality==='hero'?22:16):14
   for(let i=0;i<count;i++){
    const a=i*2*pi/count
-   const lug=box(pivot,[width*.79,radius*(tyre==='Road'?.019:.044),radius*.112],[0,radius*.997*Math.cos(a),radius*.997*Math.sin(a)],m.tread,0)
-   lug.rotation.x=a
+   const split=['Winter','All terrain','Mud terrain'].includes(tyre)
+   const height=radius*remaining*({Road:.022,Touring:.018,Sport:.013,'Mud terrain':.06,Commercial:.035}[tyre]??.042)
+   for(const offset of split?[-1,1]:[0]){
+    const t=a+offset*.031,d=radius+height*.4
+    const lug=box(pivot,[width*(split?.34:.72),height,radius*(tyre==='Commercial'?.17:.108)],[width*offset*.18,d*Math.cos(t),d*Math.sin(t)],m.tread,0,'tread_block')
+    lug.rotation.order='XYZ';lug.rotation.x=t;lug.rotation.y=offset*.38+(tyre==='Sport'?.22:0)
+   }
   }
  }
 }
@@ -395,6 +409,27 @@ function openings(parent:T.Object3D,l:Layout,m:Mats,r:Recipe){
    outline.closePath()
    const geo=new T.ExtrudeGeometry(outline,{depth:.070,bevelEnabled:true,bevelSize:.007,bevelThickness:.006,bevelSegments:1,steps:1})
    const panelMesh=mesh(pivot,geo,panel,[.034,0,0],'door_panel');panelMesh.rotation.y=-pi/2
+   // Stains are door-local so they follow the door through its animation.
+   const {rust,scratches}=condition(r)
+   const face=s>0?.042:-.044
+   for(const [severity,chip] of [[rust,true],[scratches,false]] as const){
+    if(!severity)continue
+    const stain=material(chip?'#873f21':'#d7cebe',chip?.91:.49)
+    const count=Math.ceil(severity/(r.quality==='ambient'?38:14))
+    for(let i=0;i<count;i++){
+     const q=(Math.sin(i*41.2+s*3.17+(chip?1:0))+1)/2
+     const z=-depth*(.22+.55*q)
+     const offset=Math.abs(Math.abs(door.position[2]+z)-l.d.wheelbase/2),rr=l.radius+.074
+     const clearance=offset<rr?belt-l.radius*.82-Math.sqrt(rr*rr-offset*offset)-.03:height
+     if(clearance<.115)continue
+     const y=-Math.min(clearance-.044,height*(chip?.64+q*.21:.31+((i%3)*.09)))
+     const size=(.4+severity*.006)*(.7+q*.4)
+     const node=chip?mesh(pivot,new T.IcosahedronGeometry(.038*size),stain,[face,y,z],'rust_chip'):
+       box(pivot,[.002,.005*size,Math.min(.36*size,depth*.3)],[face,y,z],stain,0,'paint_scratch')
+     if(chip)node.scale.set(.041,.74,1.62)
+     node.rotation.x=(q-.5)*.41
+    }
+   }
    box(pivot,[.049,height*.43,depth-.087],[-s*.053,-height*.27,-depth*.51],m.dash,.023,'door_card')
    box(pivot,[.038,.035,.157],[s*.047,-.092,-depth+.13],m.dark,.011,'door_handle')
    const sideWindow=group(pivot,'window_'+door.nodeName)
@@ -581,13 +616,13 @@ function markings(parent:T.Object3D,l:Layout,r:Recipe){
  }
 }
 function accents(parent:T.Object3D,l:Layout,m:Mats,r:Recipe){
- const wear=Number(r.appearance.condition)
- if(wear>=2&&!l.small){
+ const wear=condition(r).dust*.066
+ if(wear>0&&!l.small){
   const dust=material(wear>4?'#725440':'#8e754f',.98,0)
   for(const s of [-1,1])for(let i=0;i<wear*3;i++){
    const z=(Math.sin(i*17.193+s)*.5)*(l.d.wheelbase*.56)
    const y=l.low+.10+(Math.cos(i*14.36)*.5+.5)*.15
-   const n=box(parent,[.014,.012+(i%4)*.008,.038+(i%3)*.030],[s*l.w*.478,y,z],i%3===0?m.alternate:dust,.006,'weathering');n.rotation.x=Math.sin(i)*.34
+   const n=box(parent,[.014,.012+(i%4)*.008,.038+(i%3)*.030],[s*l.w*.478,y,z],i%3===0?m.alternate:dust,0,'weathering');n.rotation.x=Math.sin(i)*.34
   }
  }
  if(r.accessories.includes('Spare wheel')&&!l.small&&l.p.shape!=='truck'){
@@ -641,6 +676,7 @@ export function assemble(r:Recipe){
 export function patchAssembly(a:Assembly,previous:Recipe,next:Recipe){
  const changed=(key:keyof Recipe)=>JSON.stringify(previous[key])!==JSON.stringify(next[key])
  if(['platform','dimensions','rightHand','seatCount','accessories','quality','imports','markers'].some(k=>changed(k as keyof Recipe)))return false
+ if([...wheelKeys,...finishKeys].some(k=>previous.appearance[k]!==next.appearance[k]))return false
  const componentKeys=Object.keys(next.components).filter(k=>previous.components[k]!==next.components[k])
  const appearances=Object.keys(next.appearance).filter(k=>previous.appearance[k]!==next.appearance[k])
  if(componentKeys.some(k=>!['finish','glass','wheel','tyre','lights'].includes(k)))return false
@@ -652,6 +688,7 @@ export function patchAssembly(a:Assembly,previous:Recipe,next:Recipe){
  }
  if(componentKeys.some(k=>k==='wheel'||k==='tyre')){
   if(next.imports.some(x=>x.attachment.startsWith('attach-wheel')))return false
+  a.l.wheels=layout(next).wheels
   dispose(a.wheels,new Set(Object.values(a.m)));a.wheels.clear()
   a.l.wheels.forEach(q=>wheel(a.wheels,q,a.m,next))
  }

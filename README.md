@@ -56,3 +56,9 @@ Third-party bodywork and full vehicle geometry can be mounted manually. Automati
 ## Performance
 
 Only the active vehicle is assembled in the viewport. Rendering pauses when the camera and preview controls are idle. The studio has resolution and shadow controls, and the quality profiles use different mesh detail where available. Counts in the status bar are measured from the active model. The profile budgets are targets and excess triangle counts are warnings. Automated checks ran with Chromium and software WebGL. A benchmark on a physical 4 GB machine remains outstanding.
+
+### Kalagun builds and wear
+
+Under Vehicle platform, choose one of six editable Kalagun builds. Undo restores the previous configuration. The chassis and axle pivots stay in metres. Under Wheels & tyres, choose shared rims and tyres or override each axle separately. Tread wear thins the raised blocks until bald at 100%. Use sidewall stripes and wheel dirt independently. Under Vehicle condition, choose a preset first, then tune paint fade, road dust and (on enclosed vehicles) door rust and scratches. The marks travel with opening doors. These are visual parameters. Grip and durability are still tuned explicitly in Mechanical.
+
+Editable JSON stores the new settings in appearance, with resolved rim design, tread pattern, wear and sidewall saved on each wheel. GLB stores the visible geometry. Existing 1.0 recipes inherit defaults when the new controls are absent.
