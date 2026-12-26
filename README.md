@@ -62,3 +62,9 @@ Only the active vehicle is assembled in the viewport. Rendering pauses when the 
 Under Vehicle platform, choose one of six editable Kalagun builds. Undo restores the previous configuration. The chassis and axle pivots stay in metres. Under Wheels & tyres, choose shared rims and tyres or override each axle separately. Tread wear thins the raised blocks until bald at 100%. Use sidewall stripes and wheel dirt independently. Under Vehicle condition, choose a preset first, then tune paint fade, road dust and (on enclosed vehicles) door rust and scratches. The marks travel with opening doors. These are visual parameters. Grip and durability are still tuned explicitly in Mechanical.
 
 Editable JSON stores the new settings in appearance, with resolved rim design, tread pattern, wear and sidewall saved on each wheel. GLB stores the visible geometry. Existing 1.0 recipes inherit defaults when the new controls are absent.
+
+## Boatyard
+
+Open **Project tools → Boatyard** to work on a vessel independently of the open road vehicle. Choose a canoe, pilot launch, lagoon taxi, sailer, cabin cruiser or cargo ship. Orbit and zoom the preview, adjust length, beam and two colours, and try throttle and rudder. Save the recipe before closing the workshop. The controls reset on closing or changing hull.
+
+**Export GLB** produces a waterline-centred model facing +Z, with a rudder and boarding markers. **Save recipe** exports version 1 of `kok-marine` with metre dimensions, speed in knots and collision envelopes. The workshop helm simulates speed and heading. It does not implement waves, marine navigation or in-game boarding. The matching game module is generated from `src/marine.ts` and the capital map uses all six default designs.

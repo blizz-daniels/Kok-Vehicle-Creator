@@ -238,7 +238,8 @@ async function run(action:string,button?:HTMLButtonElement){
    if(!name)throw new Error('Enter a vehicle name.')
    change(next=>{next.name=name;next.collection=$<HTMLSelectElement>('edit-collection').value});modal.close();break
   }
-  case 'more':dialog('Project tools','<div class="button-stack">'+btn('duplicate','Duplicate vehicle','Copy','outline')+btn('reset','Reset vehicle','RotateCcw','outline')+btn('demos','Demo vehicles','CarFront','outline')+btn('validate','Validate vehicle','CheckCircle2','outline')+'</div>');break
+  case 'boatyard':modal.close();(await import('./boatyard')).boatyard();break
+  case 'more':dialog('Project tools','<div class="button-stack">'+btn('boatyard','Boatyard','Boxes','outline')+btn('duplicate','Duplicate vehicle','Copy','outline')+btn('reset','Reset vehicle','RotateCcw','outline')+btn('demos','Demo vehicles','CarFront','outline')+btn('validate','Validate vehicle','CheckCircle2','outline')+'</div>');break
   case 'reset':dialog('Reset vehicle','<p class="modal-note">Restore the current platform to its factory settings. You can undo the reset.</p>'+foot(btn('close','Cancel',undefined,'outline')+btn('reset-confirm','Reset','RotateCcw','primary')));break
   case 'reset-confirm':{const next=createRecipe(r.platform);Object.assign(next,{vehicleId:r.vehicleId,name:r.name,collection:r.collection});commit(next,true);modal.close();notice('Factory settings restored.');break}
   case 'duplicate':{const copy={...structuredClone(r),vehicleId:uid(),name:r.name+' copy'};replace(copy);modal.close();await save();break}
